@@ -24,6 +24,7 @@ data class ListWebSocketArgs(
     @SerialName("ws_id") val wsId: Int? = null,
     val direction: String? = null,
     val match: String? = null,
+    @SerialName("min_len") val minLen: Int? = null,
     val order: String? = null,
     val format: String? = null,
 )
@@ -126,6 +127,7 @@ object ListWebSocketTool {
             if (dirFilter != null && e.direction != dirFilter) return@filter false
             if (hostNeedle != null && !e.host.lowercase().contains(hostNeedle)) return@filter false
             if (pathRx != null && !pathRx.containsMatchIn(e.path)) return@filter false
+            if (args.minLen != null && e.payloadBytes.size < args.minLen) return@filter false
             if (matchRx != null) {
                 val text = String(e.payloadBytes, Charsets.UTF_8)
                 if (!matchRx.containsMatchIn(text)) return@filter false

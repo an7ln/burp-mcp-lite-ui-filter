@@ -54,7 +54,7 @@ Token cost, tool by tool — same job, both servers:
 | `collaborator_payload` | Mint Burp Collaborator payloads for OOB testing. `count=N` mints N in one call; `custom_data=` tags them (and appends a per-payload index when `count>1`, so a hit names the injection point that fired). Pro only. |
 | `collaborator_log` | Poll Collaborator and list DNS / HTTP / SMTP hits as a compact table. The raw capture is withheld until you ask with `detail=`. Filter with `payload=` and `type=`. Pro only. |
 | `stats` | Aggregates: by method, status class, top hosts. |
-| `list_websocket` | Browse + filter proxy WebSockets history (`ws_id`, `direction`, `host`, `path`, `match`). Compact table with single-line preview. |
+| `list_websocket` | Browse + filter proxy WebSockets history (`ws_id`, `direction`, `host`, `path`, `min_len`, `match`). Compact table with single-line preview. |
 | `view_websocket` | View one WebSocket frame by id. `payload="auto"` truncates &gt;4 KB; binary frames auto-render as hex dump (supports `encoding=auto\|text\|hex\|base64` and optional upgrade headers/cookies). |
 
 All tools share these flags where they apply:

@@ -77,6 +77,21 @@ class WebSocketToolTest {
         assertFalse(byMatch.contains("beta"))
     }
 
+    @Test fun `list_websocket filters out small heartbeats with min_len`() {
+        val src = FakeWebSocketSource.of(
+            entry(id = 1, payload = "hi".toByteArray()),
+            entry(id = 2, payload = "ping".toByteArray()),
+            entry(id = 3, payload = "0123456789".toByteArray()),
+            entry(id = 4, payload = """{"type":"chat","text":"hello world"}""".toByteArray()),
+        )
+        val out = ListWebSocketTool.run(src, ListWebSocketArgs(minLen = 10))
+        assertFalse(out.contains(" hi"))
+        assertFalse(out.contains(" ping"))
+        assertTrue(out.contains("0123456789"))
+        assertTrue(out.contains("hello world"))
+        assertTrue(out.contains("-- 2 of 2 (offset 0) --"))
+    }
+
     @Test fun `list_websocket emits NDJSON and shows binary preview`() {
         val bin = byteArrayOf(0x08, 0x00, 0x12, 0xFF.toByte(), 0xFE.toByte())
         val src = FakeWebSocketSource.of(

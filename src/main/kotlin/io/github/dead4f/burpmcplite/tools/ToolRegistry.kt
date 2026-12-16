@@ -185,7 +185,7 @@ object ToolRegistry {
             description =
                 "Browse Burp proxy WebSockets history with field projection and filters, independent of the HTTP history display filter. " +
                     "Returns a compact text table (id, ws_id, dir, host, path, len, preview) by default. " +
-                    "Filter by host, path (regex), ws_id, direction (client/c2s or server/s2c), or match (regex over payload).",
+                    "Filter by host, path (regex), ws_id, direction (client/c2s or server/s2c), min_len (min payload bytes, useful to skip heartbeats), or match (regex over payload).",
             inputSchema = listWebSocketSchema(),
         ) { args ->
             try {
@@ -352,6 +352,7 @@ object ToolRegistry {
             put("ws_id", s("integer"))
             put("direction", strEnum("client", "server", "c2s", "s2c", "client_to_server", "server_to_client"))
             put("match", s("string"))
+            put("min_len", s("integer"))
             put("order", strEnum("latest", "oldest"))
             put("format", strEnum("text", "json"))
         },
