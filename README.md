@@ -2,7 +2,7 @@
 
 Based on [0xdead4f/burp-mcp-lite](https://github.com/0xdead4f/burp-mcp-lite), licensed under MIT. Original copyright and license are preserved.
 
-默认跟随 Burp HTTP 历史界面的显示过滤，减少 MCP 读取到的图片、视频和其他杂包。关闭扩展页的跟随开关可恢复全量读取。
+默认跟随 Burp HTTP 历史界面的显示过滤，减少 MCP 读取到的图片、视频和其他杂包；支持 `Cookie` / `Set-Cookie` 结构化脱敏（保留键名与安全属性、仅脱敏值）以及 WebSocket 历史读取（含 `min_len` 心跳过滤与二进制帧 Hex/Base64 检视）。关闭扩展页的跟随开关可恢复全量读取。
 
 
 ## HTTP history display-following edition (experimental)
@@ -21,9 +21,9 @@ Uncheck the option to immediately restore raw-history behavior. The option is pe
 
 Automated tests cover a synthetic Swing history view and source filtering. Actual compatibility with the running Burp UI requires reloading the new JAR and comparing returned IDs against the main HTTP-history table; it is not established by the unit tests alone.
 
-**Save 90%+ of your tokens on Burp Suite MCP — nine lean tools.**
+**Save 90%+ of your tokens on Burp Suite MCP — eleven lean tools.**
 
-This is a from-scratch Kotlin rewrite of PortSwigger's official Burp MCP extension, keeping the same SSE transport and Montoya entry point but cutting the tool surface down to **nine** tools tuned for low context cost. Headers off by default. Auth values redacted to length stubs. A `match` *predicate* tool that returns matched / not-matched + a bounded evidence snippet instead of dumping the whole body.
+This is a from-scratch Kotlin rewrite of PortSwigger's official Burp MCP extension, keeping the same SSE transport and Montoya entry point but cutting the tool surface down to **eleven** tools tuned for low context cost. Headers off by default. Auth values redacted to length stubs (`Cookie` keeps cookie names; `Set-Cookie` keeps cookie names & attributes). A `match` *predicate* tool that returns matched / not-matched + a bounded evidence snippet instead of dumping the whole body.
 
 ## What it replaces
 
@@ -89,7 +89,7 @@ Requires JDK 21. The build uses Gradle 9.x via the bundled wrapper.
 ## Install in Burp
 
 1. Run `./gradlew shadowJar`.
-2. In Burp: `Extensions → Installed → Add → Java`, pick `build/libs/burp-mcp-lite-0.4.0.jar`.
+2. In Burp: `Extensions → Installed → Add → Java`, pick `build/libs/burp-mcp-lite-0.5.0.jar`.
 3. A new top-level **MCP Lite** tab appears. The server auto-starts on `127.0.0.1:9876`.
 
 ## Connect an MCP client

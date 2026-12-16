@@ -41,7 +41,7 @@ class ServerManager(private val api: MontoyaApi) {
 
     companion object {
         const val SERVER_NAME: String = "burp-mcp-lite"
-        const val SERVER_VERSION: String = "0.4.0"
+        const val SERVER_VERSION: String = "0.5.0"
     }
 
     private var server: EmbeddedServer<*, *>? = null
