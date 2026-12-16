@@ -2,7 +2,9 @@ package io.github.dead4f.burpmcplite.tools
 
 import io.github.dead4f.burpmcplite.snapshot.CollaboratorSource
 import io.github.dead4f.burpmcplite.snapshot.HistorySource
+import io.github.dead4f.burpmcplite.snapshot.FakeWebSocketSource
 import io.github.dead4f.burpmcplite.snapshot.SiteMapSource
+import io.github.dead4f.burpmcplite.snapshot.WebSocketSource
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -48,6 +50,7 @@ object ToolRegistry {
         source: HistorySource,
         siteMap: SiteMapSource,
         collaborator: CollaboratorSource,
+        webSocket: WebSocketSource = FakeWebSocketSource(),
     ): List<ToolDef> = listOf(
         ToolDef(
             name = "list_history",
@@ -68,7 +71,7 @@ object ToolRegistry {
             description =
                 "View one request by id (from list_history), subject to the current history display filter. Headers and cookies " +
                     "are OFF by default — pass include_headers=true if you need them. " +
-                    "Auth header values are redacted by default; pass redact=false " +
+                    "Auth header values are redacted by default (Cookie preserves cookie names while redacting values); pass redact=false " +
                     "for the raw bytes. Body slicing: \"full\", \"none\", \"head:N\", " +
                     "\"tail:N\", or \"/regex/\".",
             inputSchema = viewRequestSchema(),
@@ -81,7 +84,7 @@ object ToolRegistry {
         ToolDef(
             name = "view_response",
             description =
-                "View one response by id, subject to the current history display filter. Same toggles as view_request. Default " +
+                "View one response by id, subject to the current history display filter. Same toggles as view_request (Set-Cookie preserves names & attributes while redacting values). Default " +
                     "body=\"auto\" prints the full body if <4KB, else head:20 + a " +
                     "marker. Pass body=\"full\" to override.",
             inputSchema = viewResponseSchema(),
@@ -176,6 +179,33 @@ object ToolRegistry {
         ) { _ ->
             try { ToolCallResult.ok(StatsTool.run(source, StatsArgs())) }
             catch (t: Throwable) { ToolCallResult.err(t) }
+        },
+        ToolDef(
+            name = "list_websocket",
+            description =
+                "Browse Burp proxy WebSockets history with field projection and filters, independent of the HTTP history display filter. " +
+                    "Returns a compact text table (id, ws_id, dir, host, path, len, preview) by default. " +
+                    "Filter by host, path (regex), ws_id, direction (client/c2s or server/s2c), or match (regex over payload).",
+            inputSchema = listWebSocketSchema(),
+        ) { args ->
+            try {
+                val parsed = json.decodeFromJsonElement(ListWebSocketArgs.serializer(), args)
+                ToolCallResult.ok(ListWebSocketTool.run(webSocket, parsed))
+            } catch (t: Throwable) { ToolCallResult.err(t) }
+        },
+        ToolDef(
+            name = "view_websocket",
+            description =
+                "View one WebSocket message by id (from list_websocket), independent of the HTTP history display filter. " +
+                    "Default payload=\"auto\" prints the full text payload if <=4KB, else head:20; binary frames auto-render as hex dump " +
+                    "(pass encoding=\"base64\"|\"hex\"|\"text\" to override). Upgrade HTTP headers and cookies are OFF by default " +
+                    "— pass include_upgrade_headers=true or include_cookies=true (redacted by default; Cookie keeps names).",
+            inputSchema = viewWebSocketSchema(),
+        ) { args ->
+            try {
+                val parsed = json.decodeFromJsonElement(ViewWebSocketArgs.serializer(), args)
+                ToolCallResult.ok(ViewWebSocketTool.run(webSocket, parsed))
+            } catch (t: Throwable) { ToolCallResult.err(t) }
         },
     )
 
@@ -310,5 +340,33 @@ object ToolRegistry {
             put("path", s("string"))
             put("method", oneOfStringOrArray())
         },
+    )
+
+    private fun listWebSocketSchema(): JsonObject = schema(
+        properties = buildJsonObject {
+            put("limit", s("integer"))
+            put("offset", s("integer"))
+            put("fields", arrOf(strEnum("id", "ws_id", "dir", "host", "path", "len", "time", "preview")))
+            put("host", s("string"))
+            put("path", s("string"))
+            put("ws_id", s("integer"))
+            put("direction", strEnum("client", "server", "c2s", "s2c", "client_to_server", "server_to_client"))
+            put("match", s("string"))
+            put("order", strEnum("latest", "oldest"))
+            put("format", strEnum("text", "json"))
+        },
+    )
+
+    private fun viewWebSocketSchema(): JsonObject = schema(
+        properties = buildJsonObject {
+            put("id", s("integer"))
+            put("payload", s("string"))
+            put("context", s("integer"))
+            put("encoding", strEnum("auto", "text", "hex", "base64"))
+            put("include_upgrade_headers", s("boolean"))
+            put("include_cookies", s("boolean"))
+            put("redact", s("boolean"))
+        },
+        required = listOf("id"),
     )
 }

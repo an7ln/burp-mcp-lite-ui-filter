@@ -15,14 +15,40 @@ class RedactTest {
         assertEquals("<redacted ${v.length}c>", Redact.redactValue("Authorization", v))
     }
 
-    @Test fun `Cookie value redacted regardless of case`() {
-        val v = "session=abc; csrf=xyz"
-        assertEquals("<redacted ${v.length}c>", Redact.redactValue("cookie", v))
-        assertEquals("<redacted ${v.length}c>", Redact.redactValue("COOKIE", v))
+    @Test fun `Cookie preserves names and redacts values regardless of case`() {
+        val v = "session=abcdef; csrf=xyz"
+        assertEquals("session=<redacted 6c>; csrf=<redacted 3c>", Redact.redactValue("cookie", v))
+        assertEquals("session=<redacted 6c>; csrf=<redacted 3c>", Redact.redactValue("COOKIE", v))
+    }
+
+    @Test fun `Cookie handles base64 equals empty values and malformed tokens`() {
+        val v = "empty=; token=abc==; baretoken; "
+        assertEquals("empty=; token=<redacted 5c>; <redacted 9c>", Redact.redactValue("Cookie", v))
+    }
+
+    @Test fun `Set-Cookie preserves name and attributes while redacting value`() {
+        val v = "ttwid=secret123; Path=/; Domain=example.com; Max-Age=3600; HttpOnly; Secure; SameSite=None"
+        assertEquals(
+            "ttwid=<redacted 9c>; Path=/; Domain=example.com; Max-Age=3600; HttpOnly; Secure; SameSite=None",
+            Redact.redactValue("Set-Cookie", v),
+        )
+    }
+
+    @Test fun `Set-Cookie preserves empty value deletion and Expires commas`() {
+        val v = "sid=; Path=/; Expires=Sun, 14-Feb-2027 15:39:36 GMT; Max-Age=0; HttpOnly; Secure; Partitioned"
+        assertEquals(v, Redact.redactValue("set-cookie", v))
+    }
+
+    @Test fun `Set-Cookie without attributes or malformed pair`() {
+        assertEquals("sid=<redacted 6c>", Redact.redactValue("Set-Cookie", "sid=xyz123"))
+        assertEquals("<redacted 8c>; HttpOnly", Redact.redactValue("Set-Cookie", "rawtoken; HttpOnly"))
     }
 
     @Test fun `empty redactable value yields generic stub`() {
         assertEquals("<redacted>", Redact.redactValue("Authorization", ""))
+        assertEquals("<redacted>", Redact.redactValue("Cookie", ""))
+        assertEquals("<redacted>", Redact.redactValue("Cookie", " ; "))
+        assertEquals("<redacted>", Redact.redactValue("Set-Cookie", ""))
     }
 
     @Test fun `apply false leaves headers untouched`() {

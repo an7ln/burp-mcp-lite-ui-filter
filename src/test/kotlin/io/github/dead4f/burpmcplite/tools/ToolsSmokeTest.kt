@@ -65,6 +65,21 @@ class ToolsSmokeTest {
         assertTrue(out.contains("<redacted"))
     }
 
+    @Test fun `view_request and view_response redact cookie values while keeping names and attributes`() {
+        val req = "GET /a HTTP/1.1\r\nHost: example.com\r\nCookie: sid=supersecret; csrf=tok123\r\n\r\n"
+        val resp = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n" +
+            "Set-Cookie: sid=newsecret; Path=/; Domain=example.com; HttpOnly; Secure; SameSite=Lax\r\n\r\nok"
+        val s = source(RawEntry(req, resp, null))
+
+        val reqOut = ViewTool.runRequest(s, ViewRequestArgs(id = 0, includeCookies = true))
+        assertTrue(reqOut.contains("Cookie: sid=<redacted 11c>; csrf=<redacted 6c>"))
+        assertFalse(reqOut.contains("supersecret"))
+
+        val respOut = ViewTool.runResponse(s, ViewResponseArgs(id = 0, includeSetCookie = true))
+        assertTrue(respOut.contains("Set-Cookie: sid=<redacted 9c>; Path=/; Domain=example.com; HttpOnly; Secure; SameSite=Lax"))
+        assertFalse(respOut.contains("newsecret"))
+    }
+
     @Test fun `view_response auto truncates large bodies and notes override`() {
         val body = "x".repeat(8 * 1024)
         val s = source(raw("GET", "/big", 200, respBody = body))

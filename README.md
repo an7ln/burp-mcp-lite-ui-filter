@@ -12,7 +12,7 @@ After loading this JAR, open the main **Proxy > HTTP history** tab once. Apply y
 On each history-tool call, this edition reads all rows in that table's filtered view (not merely the rows currently on screen), then retrieves matching native history IDs through Montoya. Additional MCP filters narrow that set further. UI sort order is not inherited; MCP `order` still controls capture order. Pending edits in the filter dialog take effect only after Apply.
 
 Applies to `list_history`, `stats`, `endpoints`, `view_request`, `view_response`, and `match`.
-`sitemap` and Collaborator are independent data sources and do not inherit HTTP-history filters.
+`sitemap`, `list_websocket`/`view_websocket`, and Collaborator are independent data sources and do not inherit HTTP-history filters.
 Previously returned IDs may become unavailable after changing the display filter. Empty display means empty history, not all history.
 
 **Implementation limit:** Montoya has no public getter for the active display filter. This adapter reads Swing JTable view IDs on the EDT (5-second timeout), recognizing the English/Chinese HTTP-history tab and the `#`, `Host`/`主机`, `URL` columns. Keep those columns available. It rejects missing, ambiguous, or malformed tables, with no automatic raw-history fallback. Other localizations, custom tab widgets, Burp UI changes, or duplicate history windows may need adapter updates. Concurrent incoming traffic can appear on the following call. This is display membership following, not an import of Burp's filter configuration.
@@ -46,14 +46,16 @@ Token cost, tool by tool — same job, both servers:
 | Tool | What it does |
 | --- | --- |
 | `list_history` | Browse + filter proxy history with field projection. Compact text table by default. |
-| `view_request` | View one request by id. Headers + cookies OFF unless asked. Auth values redacted. |
-| `view_response` | View one response by id. `body="auto"` truncates &gt;4 KB to `head:20`. |
+| `view_request` | View one request by id. Headers + cookies OFF unless asked. Auth values redacted (`Cookie` keeps cookie names, redacting only values). |
+| `view_response` | View one response by id. `Set-Cookie` keeps cookie names & attributes (`Domain`/`Path`/`HttpOnly`/`Secure`/`SameSite`) while redacting values. `body="auto"` truncates &gt;4 KB to `head:20`. |
 | `match` | Predicate over one entry — matched? + small evidence snippet. Never the whole body. |
 | `endpoints` | Deduplicated method+host+path inventory with hit counts (from proxy history). |
 | `sitemap` | Browse Burp's site map (spider + scanner + proxy). `mode="domains"` (default) is just the host inventory; `mode="entries" domain=…` lists endpoints under one host — `dedup=true` (default) groups by method+path with last-seen status/mime + hit count, `dedup=false` flat-lists method/status/path. |
 | `collaborator_payload` | Mint Burp Collaborator payloads for OOB testing. `count=N` mints N in one call; `custom_data=` tags them (and appends a per-payload index when `count>1`, so a hit names the injection point that fired). Pro only. |
 | `collaborator_log` | Poll Collaborator and list DNS / HTTP / SMTP hits as a compact table. The raw capture is withheld until you ask with `detail=`. Filter with `payload=` and `type=`. Pro only. |
 | `stats` | Aggregates: by method, status class, top hosts. |
+| `list_websocket` | Browse + filter proxy WebSockets history (`ws_id`, `direction`, `host`, `path`, `match`). Compact table with single-line preview. |
+| `view_websocket` | View one WebSocket frame by id. `payload="auto"` truncates &gt;4 KB; binary frames auto-render as hex dump (supports `encoding=auto\|text\|hex\|base64` and optional upgrade headers/cookies). |
 
 All tools share these flags where they apply:
 

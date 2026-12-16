@@ -1,7 +1,9 @@
 package io.github.dead4f.burpmcplite.format
 
 import io.github.dead4f.burpmcplite.snapshot.HistoryEntry
+import io.github.dead4f.burpmcplite.snapshot.WebSocketEntry
 import io.github.dead4f.burpmcplite.snapshot.entryTimestamp
+import io.github.dead4f.burpmcplite.tools.WsPayload
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -17,11 +19,16 @@ import java.time.format.DateTimeFormatter
 object Render {
 
     enum class Field { id, method, status, host, path, len, mime, time }
+    enum class WsField { id, ws_id, dir, host, path, len, time, preview }
 
     val DEFAULT_FIELDS: List<Field> = listOf(
         Field.id, Field.method, Field.status, Field.host, Field.path, Field.len,
     )
     val ALL_FIELDS: Set<Field> = Field.entries.toSet()
+
+    val DEFAULT_WS_FIELDS: List<WsField> = listOf(
+        WsField.id, WsField.ws_id, WsField.dir, WsField.host, WsField.path, WsField.len, WsField.preview,
+    )
 
     private val COLUMN_CAP: Map<Field, Int> = mapOf(
         Field.host to 32,
@@ -29,11 +36,20 @@ object Render {
         Field.mime to 24,
     )
 
+    private val WS_COLUMN_CAP: Map<WsField, Int> = mapOf(
+        WsField.host to 32,
+        WsField.path to 44,
+        WsField.preview to 48,
+    )
+
     private val isoZ: DateTimeFormatter = DateTimeFormatter.ISO_INSTANT
     private val zone: ZoneId = ZoneId.systemDefault()
 
     fun parseField(name: String): Field? =
         try { Field.valueOf(name) } catch (_: Exception) { null }
+
+    fun parseWsField(name: String): WsField? =
+        try { WsField.valueOf(name) } catch (_: Exception) { null }
 
     fun formatEntryTime(e: HistoryEntry): String = formatInstant(entryTimestamp(e))
 
@@ -398,6 +414,91 @@ object Render {
             for ((host, n) in byHost) lines += "  $host  ×$n"
         }
         return lines.joinToString("\n")
+    }
+
+    // ---- websocket ------------------------------------------------------
+
+    private fun wsCell(e: WebSocketEntry, f: WsField): String = when (f) {
+        WsField.id -> e.id.toString()
+        WsField.ws_id -> e.webSocketId.toString()
+        WsField.dir -> e.direction.shortLabel
+        WsField.host -> e.host.ifEmpty { "-" }
+        WsField.path -> e.path.ifEmpty { "-" }
+        WsField.len -> humanSize(e.payloadBytes.size)
+        WsField.time -> formatInstant(e.recordedAt)
+        WsField.preview -> WsPayload.preview(e.payloadBytes)
+    }
+
+    private fun wsJsonCell(e: WebSocketEntry, f: WsField): JsonElement = when (f) {
+        WsField.id -> JsonPrimitive(e.id)
+        WsField.ws_id -> JsonPrimitive(e.webSocketId)
+        WsField.dir -> JsonPrimitive(e.direction.wireName)
+        WsField.host -> JsonPrimitive(e.host)
+        WsField.path -> JsonPrimitive(e.path)
+        WsField.len -> JsonPrimitive(e.payloadBytes.size)
+        WsField.time -> JsonPrimitive(
+            isoZ.format(e.recordedAt).replace(Regex("\\.\\d{3}Z$"), "Z"),
+        )
+        WsField.preview -> JsonPrimitive(truncate(WsPayload.preview(e.payloadBytes), WS_COLUMN_CAP[WsField.preview] ?: 48))
+    }
+
+    fun renderWebSocketTable(
+        entries: List<WebSocketEntry>,
+        fields: List<WsField>,
+        total: Int,
+        offset: Int,
+    ): String {
+        if (entries.isEmpty()) return "(no websocket messages)\n-- 0 of $total (offset $offset) --"
+        val cells: List<List<String>> = entries.map { e ->
+            fields.map { f -> truncate(wsCell(e, f), WS_COLUMN_CAP[f] ?: 64) }
+        }
+        val widths = fields.mapIndexed { i, f ->
+            val header = f.name
+            val maxCell = cells.maxOfOrNull { it[i].length } ?: 0
+            maxOf(header.length, maxCell)
+        }
+        val lines = mutableListOf<String>()
+        lines += fields.mapIndexed { i, f -> f.name.padEnd(widths[i]) }
+            .joinToString("  ").trimEnd()
+        for (row in cells) {
+            lines += row.mapIndexed { i, c -> c.padEnd(widths[i]) }
+                .joinToString("  ").trimEnd()
+        }
+        lines += "-- ${entries.size} of $total (offset $offset) --"
+        return lines.joinToString("\n")
+    }
+
+    fun renderWebSocketNdjson(entries: List<WebSocketEntry>, fields: List<WsField>): String =
+        entries.joinToString("\n") { e ->
+            val map = buildMap<String, JsonElement> {
+                for (f in fields) put(f.name, wsJsonCell(e, f))
+            }
+            JsonObject(map).toString()
+        }
+
+    fun renderWebSocketView(
+        entry: WebSocketEntry,
+        encodingLabel: String,
+        headers: List<Header>,
+        body: String,
+        showHeaders: Boolean,
+        note: String? = null,
+    ): String {
+        val size = humanSize(entry.payloadBytes.size)
+        val editedTag = if (entry.edited) ", edited" else ""
+        val head = "[${entry.id}] WS#${entry.webSocketId} ${entry.direction.shortLabel} " +
+            "${entry.scheme}://${entry.host}${entry.path}" +
+            "  ($size, $encodingLabel$editedTag, ${formatInstant(entry.recordedAt)})"
+        val parts = mutableListOf(head)
+        if (!entry.notes.isNullOrBlank()) parts += "notes: ${entry.notes}"
+        if (showHeaders && headers.isNotEmpty()) {
+            parts += "--- upgrade headers ---"
+            parts += headers.renderText()
+        }
+        parts += ""
+        parts += body.ifEmpty { "(empty payload)" }
+        if (note != null) parts += note
+        return parts.joinToString("\n")
     }
 
     fun errorLine(message: String): String = "error: $message"

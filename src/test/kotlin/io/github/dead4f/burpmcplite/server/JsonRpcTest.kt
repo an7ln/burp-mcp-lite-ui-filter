@@ -56,15 +56,16 @@ class JsonRpcTest {
         assertNull(r.response)
     }
 
-    @Test fun `tools list returns all nine tools with name description schema`() {
+    @Test fun `tools list returns all eleven tools with name description schema`() {
         val r = dispatch("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""")
         val tools = r.response!!["result"]!!.jsonObject["tools"]!!.jsonArray
-        assertEquals(9, tools.size)
+        assertEquals(11, tools.size)
         val names = tools.map { it.jsonObject["name"]!!.jsonPrimitive.content }.toSet()
         assertEquals(
             setOf(
                 "list_history", "view_request", "view_response", "match", "endpoints", "sitemap",
                 "collaborator_payload", "collaborator_log", "stats",
+                "list_websocket", "view_websocket",
             ),
             names,
         )

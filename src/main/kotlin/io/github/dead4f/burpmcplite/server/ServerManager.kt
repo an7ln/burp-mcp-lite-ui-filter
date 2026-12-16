@@ -6,6 +6,7 @@ import io.github.dead4f.burpmcplite.snapshot.BurpHistorySource
 import io.github.dead4f.burpmcplite.snapshot.DisplayFilteredHistorySource
 import io.github.dead4f.burpmcplite.ui.HistoryDisplaySnapshot
 import io.github.dead4f.burpmcplite.snapshot.BurpSiteMapSource
+import io.github.dead4f.burpmcplite.snapshot.BurpWebSocketSource
 import io.github.dead4f.burpmcplite.tools.ToolRegistry
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -64,7 +65,8 @@ class ServerManager(private val api: MontoyaApi) {
                     loadSecret = { config.collaboratorSecret },
                     saveSecret = { config.collaboratorSecret = it },
                 )
-                val registry = ToolRegistry.build(source, siteMap, collaborator)
+                val webSocket = BurpWebSocketSource(api)
+                val registry = ToolRegistry.build(source, siteMap, collaborator, webSocket)
 
                 val mcpServer = Server(
                     serverInfo = Implementation(SERVER_NAME, SERVER_VERSION),
